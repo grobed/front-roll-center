@@ -25,3 +25,8 @@ copy works like a document:
 - **Export JSON** downloads only the data.
 
 Data you enter stays in your browser and your saved files; the page sends nothing anywhere.
+
+## Background
+
+[CONVERSATION.md](CONVERSATION.md) is a read-only snapshot of the conversation in which this tool was planned and built,
+including the assumptions behind the calculation.
