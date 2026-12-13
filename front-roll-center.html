@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Front Roll Center – Ride Height Predictor</title>
+<style>
+  :root {
+    --ink: #1d2430;
+    --muted: #5d6676;
+    --line: #d8dde4;
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --accent: #1f5fbf;
+    --accent-soft: #e8f0fc;
+    --rc: #c62828;
+    --ic: #d97706;
+    --ghost: #a3abb6;
+    --warn-bg: #fff6e0;
+    --warn-line: #e7b952;
+    --err-bg: #fdecec;
+    --err-line: #e08a8a;
+    --ok: #2e7d32;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .toolbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+    padding: 8px 18px; background: #263040; color: #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  }
+  .toolbar .app { font-weight: 600; letter-spacing: .2px; }
+  .toolbar .docname { color: #c9d3e2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+  .toolbar .dirty { color: #ffcf5c; font-weight: 700; visibility: hidden; }
+  .toolbar .dirty.on { visibility: visible; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar button {
+    font: inherit; font-size: 14px; color: #fff; background: #3a4659; border: 1px solid #4f5d74;
+    border-radius: 6px; padding: 5px 12px; cursor: pointer;
+  }
+  .toolbar button:hover { background: #46546b; }
+  .toolbar button.primary { background: var(--accent); border-color: #3b78d6; }
+  .toolbar button.primary:hover { background: #2a6fd6; }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px 18px 60px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; margin-bottom: 16px;
+  }
+  h1, h2, h3 { margin: 0; font-weight: 650; }
+  h2 { font-size: 17px; margin-bottom: 10px; }
+  h3 { font-size: 14px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .doc-head { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .doc-head input.title {
+    font: inherit; font-size: 24px; font-weight: 650; border: 1px solid transparent; border-radius: 6px;
+    padding: 2px 6px; margin-left: -7px; width: 100%; color: var(--ink); background: transparent;
+  }
+  .doc-head .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 14px; }
+  .doc-head .meta label { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .doc-head .meta label.wide { flex: 1 1 340px; }
+  .doc-head .meta input {
+    font: inherit; border: 1px solid transparent; border-radius: 5px; padding: 2px 5px;
+    color: var(--ink); background: transparent; min-width: 0; width: 100%;
+  }
+  .doc-head input:hover, .doc-head input:focus { border-color: var(--line); background: #fff; outline: none; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .grid2 > .card { margin-bottom: 0; }
+  .row-gap { margin-bottom: 16px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 5px 8px; border-bottom: 1px solid #eceff3; text-align: right; vertical-align: middle; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-size: 12.5px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.sub, th.sub { color: var(--muted); font-size: 12.5px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .delta-pos { color: #1b5e20; }
+  .delta-neg { color: #8e2424; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  input.v {
+    font: inherit; font-variant-numeric: tabular-nums; width: 7.2em; text-align: right;
+    padding: 4px 7px; border: 1px solid #c5ccd6; border-radius: 5px; background: #fff; color: var(--ink);
+  }
+  input.v:focus { outline: 2px solid #9cc0f5; outline-offset: 0; border-color: var(--accent); }
+  input.v.invalid { border-color: #d33; background: #fff1f1; }
+  input.v.key { background: var(--accent-soft); border-color: #9db9e6; }
+  textarea {
+    font: inherit; width: 100%; min-height: 90px; padding: 8px 10px; border: 1px solid #c5ccd6;
+    border-radius: 6px; resize: vertical; color: var(--ink);
+  }
+  button.link {
+    font: inherit; font-size: 13px; background: none; border: 1px solid var(--line); border-radius: 5px;
+    padding: 3px 10px; cursor: pointer; color: var(--accent);
+  }
+  button.link:hover { background: var(--accent-soft); }
+
+  .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .readout { border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; }
+  .readout .lbl { font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .readout .big { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 2px; }
+  .readout .big small { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .readout .desc { font-size: 13.5px; }
+  .readout .chg { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .readout.rc { border-color: #f0b4b4; background: #fffafa; }
+  .banner { border-radius: 6px; padding: 8px 12px; margin: 10px 0 0; font-size: 14px; }
+  .banner.err { background: var(--err-bg); border: 1px solid var(--err-line); }
+  .banner.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+  .banner ul { margin: 4px 0 0; padding-left: 20px; }
+
+  .drawing-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 13px; border: none; background: #fff; padding: 4px 12px; cursor: pointer; color: var(--ink); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  #drawing { width: 100%; height: 430px; display: block; margin-top: 8px; background: #fbfcfd; border: 1px solid #eceff3; border-radius: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  .legend i.ghost { border-top: 2px dashed var(--ghost); }
+  .legend i.prop { border-color: var(--ink); }
+  .legend i.ic { border-top: 2px dashed var(--ic); }
+  .legend i.rc { border: none; width: 10px; height: 10px; border-radius: 50%; background: var(--rc); }
+
+  .status { font-weight: 600; }
+  .status.ok { color: var(--ok); }
+  .status.check { color: #b45309; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details ul, details ol { padding-left: 20px; }
+  details li { margin: 4px 0; }
+  .help { font-size: 13.5px; color: var(--muted); }
+  .help p { margin: 6px 0; }
+  .help b { color: var(--ink); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 20;
+    background: #263040; color: #fff; padding: 9px 16px; border-radius: 7px; font-size: 14px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+
+  @media print {
+    body { background: #fff; font-size: 12px; }
+    .toolbar, .no-print, .toast { display: none !important; }
+    main { max-width: none; padding: 0; }
+    .card { border: 1px solid #ccc; break-inside: avoid; }
+    input.v, .doc-head input, textarea { border: none !important; background: none !important; outline: none; }
+    #drawing { height: 340px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <span class="app">Front Roll Center</span>
+  <span class="docname" id="tb-name"></span>
+  <span class="dirty" id="tb-dirty" title="Unsaved changes">● unsaved</span>
+  <span class="spacer"></span>
+  <button type="button" id="btn-new" title="Start a new document from the 2008 baseline measurements">New</button>
+  <button type="button" id="btn-import" title="Load data from a saved .json file or a saved copy of this page">Import…</button>
+  <button type="button" id="btn-export" title="Download just the data as a .json file">Export JSON</button>
+  <button type="button" id="btn-print">Print</button>
+  <button type="button" id="btn-saveas" title="Save a copy of this page with the data inside (Ctrl+Shift+S)">Save As…</button>
+  <button type="button" id="btn-save" class="primary" title="Save the data into this page (Ctrl+S)">Save</button>
+  <input type="file" id="file-import" accept=".json,.html,.htm,application/json,text/html" hidden>
+</header>
+
+<main>
+  <section class="card doc-head">
+    <input class="title" type="text" data-path="case.name" data-kind="text" aria-label="Document title" spellcheck="false">
+    <div class="meta">
+      <label class="wide">Car <input type="text" data-path="case.car" data-kind="text"></label>
+      <label>Measured <input type="text" data-path="case.measuredOn" data-kind="text" size="24"></label>
+      <span id="saved-at"></span>
+    </div>
+  </section>
+
+  <div class="grid2 row-gap">
+    <section class="card">
+      <h2>Proposed ride height</h2>
+      <table class="small">
+        <thead>
+          <tr><th></th><th>LF (driver)</th><th>RF</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Ride height change<br><span class="sub">+ raise · − lower</span></td>
+            <td><input class="v key" data-path="proposed.left.rideHeightChange" data-kind="len" inputmode="decimal"></td>
+            <td><input class="v key" data-path="proposed.right.rideHeightChange" data-kind="len" inputmode="decimal"></td>
+          </tr>
+          <tr>
+            <td>New ride height<br><span class="sub">lower pivot to ground</span></td>
+            <td><input class="v" data-abs="left" inputmode="decimal"></td>
+            <td><input class="v" data-abs="right" inputmode="decimal"></td>
+          </tr>
+          <tr>
+            <td class="sub">Measured ride height</td>
+            <td class="sub num" id="meas-rh-left"></td>
+            <td class="sub num" id="meas-rh-right"></td>
+          </tr>
+          <tr>
+            <td>Wheel spacer / offset change<br><span class="sub">+ moves tire out</span></td>
+            <td><input class="v" data-path="proposed.left.spacer" data-kind="len" inputmode="decimal"></td>
+            <td><input class="v" data-path="proposed.right.spacer" data-kind="len" inputmode="decimal"></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="no-print" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+        <button type="button" class="link" id="btn-reset-prop">Reset to measured</button>
+        <span class="help">Inches. Fractions are fine: <b>8 3/4</b>, <b>-1/4</b>, <b>9-1/8</b>.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Predicted front roll center</h2>
+      <div class="readouts">
+        <div class="readout rc">
+          <div class="lbl">Height</div>
+          <div class="big" id="ro-h"></div>
+          <div class="desc" id="ro-h-desc"></div>
+          <div class="chg" id="ro-h-chg"></div>
+        </div>
+        <div class="readout rc">
+          <div class="lbl">Side to side</div>
+          <div class="big" id="ro-x"></div>
+          <div class="desc" id="ro-x-desc"></div>
+          <div class="chg" id="ro-x-chg"></div>
+        </div>
+        <div class="readout">
+          <div class="lbl">Chassis roll (at lower pivots)</div>
+          <div class="big" id="ro-roll"></div>
+          <div class="chg" id="ro-roll-chg"></div>
+        </div>
+        <div class="readout">
+          <div class="lbl">Front track (contact patches)</div>
+          <div class="big" id="ro-track"></div>
+          <div class="chg" id="ro-track-chg"></div>
+        </div>
+      </div>
+      <div id="result-msgs"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="drawing-head">
+      <h2 style="margin:0">Front view <span class="muted small" style="font-weight:400">— looking forward from behind the car (driver side on the left)</span></h2>
+      <div class="seg no-print" role="group" aria-label="Drawing zoom">
+        <button type="button" data-view="close" class="on">Suspension</button>
+        <button type="button" data-view="full">Show instant centers</button>
+      </div>
+    </div>
+    <svg id="drawing" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Front suspension geometry drawing"></svg>
+    <div class="legend">
+      <span><i class="ghost"></i>Measured</span>
+      <span><i class="prop"></i>Proposed</span>
+      <span><i class="ic"></i>Arm lines and contact-patch lines to the instant centers</span>
+      <span><i class="rc"></i>Roll center</span>
+      <span>Tires drawn to a nominal size for reference only</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Details</h2>
+    <div style="overflow-x:auto">
+      <table class="num" id="detail-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>LF measured</th><th>LF proposed</th><th>change</th>
+            <th>RF measured</th><th>RF proposed</th><th>change</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="help">Heights are above the floor. "Out from centerline" is measured outward on that side. Arm angle is + when the ball joint is higher than the pivot. Camber is + when the top of the tire leans out. The instant center is where the upper and lower arm lines cross.</p>
+  </section>
+
+  <section class="card">
+    <h2>Measured geometry</h2>
+    <div class="help">
+      <p><b>How to measure.</b> Car on a level floor at race weight, tires at race pressure. Hang a plumb bob from the center of each point and mark the floor. Measure each mark's distance <b>out</b> from a straight line down the middle of the car (string or chalk), and the point's <b>height</b> above the floor. Pivots: the center of the bolt or shaft (average the front and rear bushing if they differ). Ball joints: the center of the ball. Contact patch: the center of the tire tread where it meets the floor.</p>
+      <p><b>Centerline.</b> The page uses the point halfway between the two <b>lower pivots</b> as the car's centerline. They are stock frame points, so spacers, wheels or tires don't move it. Your string doesn't have to be exactly centered; the page re-centers everything on the lower pivots. The lower-pivot heights are also the ride heights.</p>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="num" id="meas-table">
+        <thead>
+          <tr>
+            <th rowspan="2"></th>
+            <th colspan="2" style="text-align:center">LF (driver)</th>
+            <th colspan="2" style="text-align:center">RF</th>
+          </tr>
+          <tr>
+            <th>out from centerline</th><th>height</th>
+            <th>out from centerline</th><th>height</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="datum-msg" class="help"></div>
+
+    <h3>Measurement check</h3>
+    <p class="help" style="margin-top:0">These lengths stay fixed as the car moves. With stock parts on both sides, left and right should match. A difference over 1/8″ usually means a measuring error. A 1/8″ error at one point can move the roll center 3–4″ side to side. "Reference" is optional: enter a length you trust (for example from a careful earlier measurement, taken the same way: front view, center to center).</p>
+    <div style="overflow-x:auto">
+      <table class="num" id="check-table">
+        <thead>
+          <tr><th>Part (front view, center to center)</th><th>LF</th><th>RF</th><th>LF − RF</th><th>Reference (optional)</th><th>Status</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Notes</h2>
+    <textarea data-path="case.notes" data-kind="text" placeholder="Setup notes, what was changed, track, results…"></textarea>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Method and assumptions</summary>
+      <div class="help">
+        <ol>
+          <li><b>2D front view.</b> Each side is a four-bar linkage: frame, upper arm, spindle and lower arm. The arm lengths (pivot to ball joint), the spindle (ball joint to ball joint) and the tire contact patch's position on the spindle are taken from the measured points and stay fixed.</li>
+          <li><b>Chassis position.</b> The two lower-pivot heights set how high the frame sits and how much it leans side to side. All four pivots move with the frame.</li>
+          <li><b>Tires stay on the floor.</b> Each side's linkage is solved so its contact patch sits on the floor. The contact patch moves with the spindle, so it can scrub in or out and camber can change. Tire squish is assumed unchanged (screw jacks change corner weights slightly, which this ignores).</li>
+          <li><b>Roll center.</b> Same construction as the 2008 spreadsheet: a line from each contact patch through that side's instant center. The roll center is where the two lines cross. Side-to-side position is measured from a vertical line through the midpoint of the lower pivots.</li>
+          <li><b>Spacers</b> move the contact patch out along the spindle axle. Enter static camber to tilt that direction; otherwise the axle is taken as level.</li>
+          <li><b>Limits.</b> The real pivot axes on a G-body are angled in the top and side views; a 2D model ignores that, which is a good approximation for small ride-height changes. Instant centers sit 100+″ away, so small measuring errors are magnified. Treat the predicted <i>change</i> as more reliable than the absolute position, and verify on the car where possible (measure ball-joint heights and camber before and after an adjustment).</li>
+        </ol>
+        <p>Data is stored inside this page in a JSON block (<code>&lt;script id="doc-data"&gt;</code>). <b>Save</b> writes the current data into the page. In Chrome or Edge the first Save asks where to save; pick this same file to overwrite it. Later saves go to that file. In other browsers Save downloads an updated copy. <b>Import</b> loads data from a <code>.json</code> file or another saved copy of this page. <b>Export JSON</b> downloads only the data.</p>
+      </div>
+    </details>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="application/json" id="doc-data">
+{
+  "schema": "gbody-front-roll-center/1",
+  "case": {
+    "name": "Front roll center – 2008 baseline",
+    "car": "1984 Monte Carlo (GM metric G-body), IMCA Sport Modified",
+    "measuredOn": "2008",
+    "notes": ""
+  },
+  "measured": {
+    "left": {
+      "upperPivot": { "out": 15.125, "height": 20 },
+      "upperBallJoint": { "out": 23, "height": 19.25 },
+      "lowerPivot": { "out": 9.375, "height": 9.25 },
+      "lowerBallJoint": { "out": 25.125, "height": 9.125 },
+      "contactPatch": { "out": 32 },
+      "staticCamber": null
+    },
+    "right": {
+      "upperPivot": { "out": 15, "height": 19.875 },
+      "upperBallJoint": { "out": 23, "height": 18.875 },
+      "lowerPivot": { "out": 9.375, "height": 9.125 },
+      "lowerBallJoint": { "out": 25.125, "height": 8.875 },
+      "contactPatch": { "out": 32 },
+      "staticCamber": null
+    }
+  },
+  "reference": { "upperArm": null, "lowerArm": null, "spindle": null },
+  "proposed": {
+    "left": { "rideHeightChange": 0, "spacer": 0 },
+    "right": { "rideHeightChange": 0, "spacer": 0 }
+  },
+  "savedAt": null
+}
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  // Untouched copy of the page as loaded; Save/Save As serialize this with fresh data.
+  const PRISTINE = document.documentElement.cloneNode(true);
+
+  const SCHEMA = 'gbody-front-roll-center/1';
+  const DEFAULT_DOC = {
+    schema: SCHEMA,
+    case: {
+      name: 'Front roll center – 2008 baseline',
+      car: '1984 Monte Carlo (GM metric G-body), IMCA Sport Modified',
+      measuredOn: '2008',
+      notes: ''
+    },
+    measured: {
+      left: {
+        upperPivot: { out: 15.125, height: 20 },
+        upperBallJoint: { out: 23, height: 19.25 },
+        lowerPivot: { out: 9.375, height: 9.25 },
+        lowerBallJoint: { out: 25.125, height: 9.125 },
+        contactPatch: { out: 32 },
+        staticCamber: null
+      },
+      right: {
+        upperPivot: { out: 15, height: 19.875 },
+        upperBallJoint: { out: 23, height: 18.875 },
+        lowerPivot: { out: 9.375, height: 9.125 },
+        lowerBallJoint: { out: 25.125, height: 8.875 },
+        contactPatch: { out: 32 },
+        staticCamber: null
+      }
+    },
+    reference: { upperArm: null, lowerArm: null, spindle: null },
+    proposed: {
+      left: { rideHeightChange: 0, spacer: 0 },
+      right: { rideHeightChange: 0, spacer: 0 }
+    },
+    savedAt: null
+  };
+
+  const POINTS = [
+    ['upperPivot', 'UP', 'Upper arm pivot', 'frame'],
+    ['upperBallJoint', 'UBJ', 'Upper ball joint', ''],
+    ['lowerPivot', 'LP', 'Lower arm pivot', 'frame · ride-height point'],
+    ['lowerBallJoint', 'LBJ', 'Lower ball joint', ''],
+    ['contactPatch', 'CP', 'Tire contact patch center', 'height is the floor']
+  ];
+  const SIDES = [['L', 'left', -1, 'LF'], ['R', 'right', 1, 'RF']];
+  const TOL = 0.125; // inch, measurement-check tolerance
+
+  // ---------- small helpers ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const getP = (o, path) => path.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o);
+  function setP(o, path, v) {
+    const ks = path.split('.');
+    let a = o;
+    for (let i = 0; i < ks.length - 1; i++) {
+      if (a[ks[i]] == null || typeof a[ks[i]] !== 'object') a[ks[i]] = {};
+      a = a[ks[i]];
+    }
+    a[ks[ks.length - 1]] = v;
+  }
+  function merge(base, over) {
+    if (base && typeof base === 'object' && !Array.isArray(base)) {
+      const src = over && typeof over === 'object' && !Array.isArray(over) ? over : {};
+      const out = {};
+      for (const k of Object.keys(base)) out[k] = merge(base[k], src[k]);
+      for (const k of Object.keys(src)) if (!(k in out)) out[k] = src[k];
+      return out;
+    }
+    return over === undefined ? base : over;
+  }
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+  // Accepts 9.25, 9 1/4, 9-1/4, -1/4, 3/8, with optional " or in or ° suffix.
+  function parseNum(s) {
+    if (s == null) return NaN;
+    s = String(s).trim().replace(/\s*(″|"|in\.?|inch(es)?|°|deg)$/i, '').trim().replace(/^−/, '-');
+    if (!s) return NaN;
+    let m = s.match(/^([+-])?\s*(\d+)(?:\s+|\s*-\s*)(\d+)\s*\/\s*(\d+)$/);
+    let v;
+    if (m) v = (+m[2] + m[3] / m[4]) * (m[1] === '-' ? -1 : 1);
+    else if ((m = s.match(/^([+-])?\s*(\d+)\s*\/\s*(\d+)$/))) v = (m[2] / m[3]) * (m[1] === '-' ? -1 : 1);
+    else v = Number(s);
+    return Number.isFinite(v) ? v : NaN;
+  }
+  function fracStr(v, den = 16) {
+    const neg = v < 0;
+    const n = Math.round(Math.abs(v) * den);
+    const w = Math.floor(n / den);
+    let r = n % den, d = den;
+    while (r && r % 2 === 0) { r /= 2; d /= 2; }
+    const body = r ? (w ? w + ' ' : '') + r + '/' + d : String(w);
+    return (neg && n ? '−' : '') + body;
+  }
+  function trimDec(v, places) {
+    return v.toFixed(places).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  }
+  // How a stored value shows in an input box.
+  function fmtInput(v, kind) {
+    if (v == null || v === '') return '';
+    if (kind === 'text') return String(v);
+    if (!isNum(v)) return '';
+    if (kind === 'deg') return trimDec(v, 3);
+    if (Math.abs(v * 16 - Math.round(v * 16)) < 1e-9) return fracStr(v).replace('−', '-');
+    return trimDec(v, 4);
+  }
+  const MINUS = '−';
+  const fmt = (v, p = 2) => (isNum(v) ? (v < 0 ? MINUS : '') + Math.abs(v).toFixed(p) : '—');
+  const fmtIn = (v, p = 2) => (isNum(v) ? fmt(v, p) + '″' : '—');
+  const fmtSigned = (v, p = 2, unit = '″') => {
+    if (!isNum(v)) return '—';
+    const r = Number(v.toFixed(p));
+    if (r === 0) return (0).toFixed(p) + unit;
+    return (r > 0 ? '+' : MINUS) + Math.abs(v).toFixed(p) + unit;
+  };
+  const fracIn = (v) => (isNum(v) ? fracStr(v) + '″' : '—');
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- 2D vector math (inches; x + right, y + up) ----------
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const mul = (a, k) => [a[0] * k, a[1] * k];
+  const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+  const len = (a) => Math.hypot(a[0], a[1]);
+  const ang = (a) => Math.atan2(a[1], a[0]);
+  const rot = (a, t) => [a[0] * Math.cos(t) - a[1] * Math.sin(t), a[0] * Math.sin(t) + a[1] * Math.cos(t)];
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+
+  // Intersection of two infinite lines given point + direction; null if parallel.
+  function lineX(p1, d1, p2, d2) {
+    const c = cross(d1, d2);
+    const s = len(d1) * len(d2);
+    if (!s || Math.abs(c) < 1e-10 * s) return null;
+    const t = cross(sub(p2, p1), d2) / c;
+    return add(p1, mul(d1, t));
+  }
+  // Both intersections of two circles, or null.
+  function circleX(c1, r1, c2, r2) {
+    const dv = sub(c2, c1), d = len(dv);
+    if (d < 1e-12 || d > r1 + r2 + 1e-12 || d < Math.abs(r1 - r2) - 1e-12) return null;
+    const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(r1 * r1 - a * a, 0));
+    const u = mul(dv, 1 / d), m = add(c1, mul(u, a)), n = [-u[1], u[0]];
+    return [add(m, mul(n, h)), add(m, mul(n, -h))];
+  }
+  function bisect(f, a, b, fa) {
+    for (let i = 0; i < 200; i++) {
+      const m = (a + b) / 2, fm = f(m);
+      if (!Number.isFinite(fm)) break;
+      if (fa * fm <= 0) b = m; else { a = m; fa = fm; }
+      if (Math.abs(b - a) < 1e-14) break;
+    }
+    return (a + b) / 2;
+  }
+  // Root of f nearest x0, scanning outward in both directions.
+  function findRoot(f, x0, step, maxDev) {
+    const f0 = f(x0);
+    if (Number.isFinite(f0) && Math.abs(f0) < 1e-12) return x0;
+    for (let k = 0; k * step < maxDev; k++) {
+      for (const dir of [1, -1]) {
+        const a = x0 + dir * k * step, b = x0 + dir * (k + 1) * step;
+        const fa = f(a), fb = f(b);
+        if (!Number.isFinite(fa) || !Number.isFinite(fb)) continue;
+        if (fa === 0) return a;
+        if (fa * fb < 0) return bisect(f, a, b, fa);
+      }
+    }
+    return null;
+  }
+
+  // ---------- model ----------
+  // Measured points -> world coordinates, re-centered on the lower-pivot midpoint.
+  function buildModel(d) {
+    const errors = [];
+    const pts = { L: {}, R: {} };
+    for (const [S, side, sg, nm] of SIDES) {
+      const m = (d.measured && d.measured[side]) || {};
+      for (const [key, K, label] of POINTS) {
+        const p = m[key] || {};
+        const out = p.out, h = K === 'CP' ? 0 : p.height;
+        if (!isNum(out) || !isNum(h)) errors.push(`${nm} ${label.toLowerCase()}: missing or invalid measurement.`);
+        pts[S][K] = [sg * out, h];
+      }
+      pts[S].camber = isNum(m.staticCamber) ? m.staticCamber : 0;
+      pts[S].camberKnown = isNum(m.staticCamber);
+    }
+    if (errors.length) return { ok: false, errors };
+    const shift = (pts.L.LP[0] + pts.R.LP[0]) / 2;
+    for (const [S] of SIDES) for (const [, K] of POINTS) pts[S][K] = [pts[S][K][0] - shift, pts[S][K][1]];
+
+    for (const [S, , , nm] of SIDES) {
+      const p = pts[S];
+      if (len(sub(p.UBJ, p.UP)) < 1) errors.push(`${nm}: upper ball joint and upper pivot are at the same place.`);
+      if (len(sub(p.LBJ, p.LP)) < 1) errors.push(`${nm}: lower ball joint and lower pivot are at the same place.`);
+      if (len(sub(p.UBJ, p.LBJ)) < 1) errors.push(`${nm}: upper and lower ball joints are at the same place.`);
+      if (p.LBJ[1] <= 0) errors.push(`${nm}: lower ball joint must be above the floor.`);
+    }
+    if (len(sub(pts.R.LP, pts.L.LP)) < 1) errors.push('The two lower pivots are at the same place.');
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, pts, shift, errors };
+  }
+
+  function lengths(p) {
+    return {
+      upperArm: len(sub(p.UBJ, p.UP)),
+      lowerArm: len(sub(p.LBJ, p.LP)),
+      spindle: len(sub(p.UBJ, p.LBJ))
+    };
+  }
+
+  // Geometry results for one state (all four corners of the front view).
+  function analyze(st) {
+    const M = mul(add(st.L.LP, st.R.LP), 0.5);
+    const res = { M, sides: {} };
+    for (const [S, , sg] of SIDES) {
+      const p = st[S];
+      const IC = lineX(p.UP, sub(p.UBJ, p.UP), p.LP, sub(p.LBJ, p.LP));
+      const dir = IC ? sub(IC, p.CP) : sub(p.UBJ, p.UP);
+      res.sides[S] = {
+        UP: p.UP, UBJ: p.UBJ, LP: p.LP, LBJ: p.LBJ, CP: p.CP, camber: p.camber,
+        IC, dir,
+        icOutOfCP: IC ? sg * (IC[0] - p.CP[0]) : Infinity,
+        icHeight: IC ? IC[1] : NaN,
+        swing: IC ? len(sub(IC, p.CP)) : Infinity,
+        upperAngle: Math.atan2(p.UBJ[1] - p.UP[1], sg * (p.UBJ[0] - p.UP[0])) * R2D,
+        lowerAngle: Math.atan2(p.LBJ[1] - p.LP[1], sg * (p.LBJ[0] - p.LP[0])) * R2D,
+        cpOut: sg * (p.CP[0] - M[0])
+      };
+    }
+    const RC = lineX(st.L.CP, res.sides.L.dir, st.R.CP, res.sides.R.dir);
+    res.RC = RC;
+    res.rcHeight = RC ? RC[1] : NaN;
+    res.rcLat = RC ? RC[0] - M[0] : NaN;
+    res.track = st.R.CP[0] - st.L.CP[0];
+    res.roll = ang(sub(st.R.LP, st.L.LP)) * R2D; // + = right side higher
+    return res;
+  }
+
+  // Place the frame from the two lower-pivot heights, then solve each side's linkage.
+  function solveProposed(model, prop) {
+    const P = model.pts;
+    const hL = prop.L.h, hR = prop.R.h;
+    if (!isNum(hL) || !isNum(hR)) return { error: 'Enter both ride heights.' };
+    if (hL <= 0 || hR <= 0) return { error: 'Ride heights must be above the floor.' };
+    const Dv = sub(P.R.LP, P.L.LP), span = len(Dv);
+    if (Math.abs(hR - hL) >= span) return { error: 'Left and right ride heights are too far apart.' };
+    const th = Math.asin((hR - hL) / span) - ang(Dv);
+    const T = (p) => add(rot(sub(p, P.L.LP), th), [P.L.LP[0], hL]);
+    const st = {};
+    for (const [S, , sg, nm] of SIDES) {
+      const m = P[S];
+      const g = m.camber * D2R;
+      const axleOut = [sg * Math.cos(g), -Math.sin(g)];
+      const spacer = isNum(prop[S].spacer) ? prop[S].spacer : 0;
+      const CP0 = add(m.CP, mul(axleOut, spacer));
+      const UP = T(m.UP), LP = T(m.LP);
+      const Lu = len(sub(m.UBJ, m.UP)), Ll = len(sub(m.LBJ, m.LP)), K = len(sub(m.UBJ, m.LBJ));
+      const sgn = Math.sign(cross(sub(m.UP, m.LBJ), sub(m.UBJ, m.LBJ))) || 1;
+      const a0 = ang(sub(m.UBJ, m.LBJ));
+      const pose = (phi) => {
+        const LBJ = add(LP, [Ll * Math.cos(phi), Ll * Math.sin(phi)]);
+        const c = circleX(UP, Lu, LBJ, K);
+        if (!c) return null;
+        const s0 = Math.sign(cross(sub(UP, LBJ), sub(c[0], LBJ)));
+        const UBJ = s0 === sgn ? c[0] : c[1];
+        const kr = wrap(ang(sub(UBJ, LBJ)) - a0);
+        const CP = add(LBJ, rot(sub(CP0, m.LBJ), kr));
+        return { UP, LP, UBJ, LBJ, CP, kr };
+      };
+      const phi0 = ang(sub(T(m.LBJ), LP));
+      const f = (phi) => { const q = pose(phi); return q ? q.CP[1] : NaN; };
+      const root = findRoot(f, phi0, 0.2 * D2R, 45 * D2R);
+      if (root == null) return { error: `${nm}: the suspension can't reach the floor at that ride height. Check the inputs.` };
+      const q = pose(root);
+      const dCam = sg < 0 ? q.kr * R2D : -q.kr * R2D;
+      st[S] = { UP: q.UP, UBJ: q.UBJ, LP: q.LP, LBJ: q.LBJ, CP: q.CP, camber: m.camber + dCam, dCamber: dCam, camberKnown: m.camberKnown };
+    }
+    return { st, th };
+  }
+
+  function compute(d) {
+    const model = buildModel(d);
+    if (!model.ok) return { model, errors: model.errors };
+    const baseSt = {};
+    for (const [S] of SIDES) baseSt[S] = Object.assign({}, model.pts[S], { dCamber: 0 });
+    const base = analyze(baseSt);
+    const prop = {};
+    for (const [S, side] of SIDES) {
+      const pp = (d.proposed && d.proposed[side]) || {};
+      const chg = isNum(pp.rideHeightChange) ? pp.rideHeightChange : 0;
+      prop[S] = { h: model.pts[S].LP[1] + chg, spacer: pp.spacer };
+    }
+    const sol = solveProposed(model, prop);
+    const out = { model, base, prop, errors: [] };
+    if (sol.error) { out.errors.push(sol.error); return out; }
+    out.res = analyze(sol.st);
+    for (const [S] of SIDES) out.res.sides[S].dCamber = sol.st[S].dCamber;
+    return out;
+  }
+
+  // ---------- document state ----------
+  let doc = null;
+  let dirty = false;
+  let fileHandle = null;
+  let view = 'close';
+  let last = null;
+
+  function loadIsland() {
+    const el = document.getElementById('doc-data');
+    try {
+      const data = JSON.parse(el.textContent);
+      return merge(clone(DEFAULT_DOC), data);
+    } catch (e) {
+      setTimeout(() => toast('The saved data in this page could not be read; starting from the 2008 baseline.'), 50);
+      return clone(DEFAULT_DOC);
+    }
+  }
+
+  function setDirty(v) {
+    dirty = v;
+    $('#tb-dirty').classList.toggle('on', v);
+    document.title = (v ? '• ' : '') + (doc.case.name || 'Untitled') + ' – Front Roll Center';
+  }
+
+  // ---------- inputs ----------
+  function buildMeasuredTable() {
+    const tb = $('#meas-table tbody');
+    let html = '';
+    for (const [key, K, label, note] of POINTS) {
+      html += `<tr><td>${label}${note ? `<br><span class="sub">${note}</span>` : ''}</td>`;
+      for (const [, side] of SIDES) {
+        html += `<td><input class="v" data-path="measured.${side}.${key}.out" data-kind="len" inputmode="decimal"></td>`;
+        html += K === 'CP'
+          ? '<td class="sub">0 (floor)</td>'
+          : `<td><input class="v${K === 'LP' ? ' key' : ''}" data-path="measured.${side}.${key}.height" data-kind="len" inputmode="decimal"></td>`;
+      }
+      html += '</tr>';
+    }
+    html += '<tr><td>Static camber, degrees<br><span class="sub">optional · + = top of tire out</span></td>';
+    for (const [, side] of SIDES) {
+      html += `<td colspan="2"><input class="v" data-path="measured.${side}.staticCamber" data-kind="deg-null" inputmode="decimal" placeholder="unknown"></td>`;
+    }
+    html += '</tr>';
+    tb.innerHTML = html;
+
+    const ct = $('#check-table tbody');
+    ct.innerHTML = [['upperArm', 'Upper arm: pivot → ball joint'], ['lowerArm', 'Lower arm: pivot → ball joint'], ['spindle', 'Spindle: ball joint → ball joint']]
+      .map(([k, lbl]) => `<tr data-k="${k}"><td>${lbl}</td><td class="c-l"></td><td class="c-r"></td><td class="c-d"></td>` +
+        `<td><input class="v" data-path="reference.${k}" data-kind="len-null" inputmode="decimal" placeholder="—"></td><td class="c-s"></td></tr>`)
+      .join('');
+  }
+
+  function refreshInputs() {
+    const active = document.activeElement;
+    for (const el of $$('[data-path]')) {
+      if (el === active) continue;
+      const kind = el.dataset.kind;
+      const v = getP(doc, el.dataset.path);
+      el.value = fmtInput(v, kind === 'deg-null' ? 'deg' : kind === 'len-null' ? 'len' : kind);
+      el.classList.remove('invalid');
+    }
+    for (const el of $$('[data-abs]')) {
+      if (el === active) continue;
+      const side = el.dataset.abs;
+      const meas = getP(doc, `measured.${side}.lowerPivot.height`);
+      const chg = getP(doc, `proposed.${side}.rideHeightChange`) || 0;
+      el.value = isNum(meas) ? fmtInput(meas + chg, 'len') : '';
+      el.classList.remove('invalid');
+    }
+  }
+
+  function onInput(e) {
+    const el = e.target;
+    if (el.dataset.path) {
+      const kind = el.dataset.kind;
+      if (kind === 'text') {
+        setP(doc, el.dataset.path, el.value);
+      } else {
+        const raw = el.value.trim();
+        if (raw === '' && (kind === 'len-null' || kind === 'deg-null')) {
+          setP(doc, el.dataset.path, null);
+          el.classList.remove('invalid');
+        } else if (raw === '' && el.dataset.path.startsWith('proposed.')) {
+          setP(doc, el.dataset.path, 0);
+          el.classList.remove('invalid');
+        } else {
+          const v = parseNum(raw);
+          if (!Number.isFinite(v)) { el.classList.add('invalid'); return; }
+          el.classList.remove('invalid');
+          setP(doc, el.dataset.path, v);
+        }
+      }
+    } else if (el.dataset.abs) {
+      const side = el.dataset.abs;
+      const v = parseNum(el.value);
+      const meas = getP(doc, `measured.${side}.lowerPivot.height`);
+      if (!Number.isFinite(v) || !isNum(meas)) { el.classList.add('invalid'); return; }
+      el.classList.remove('invalid');
+      setP(doc, `proposed.${side}.rideHeightChange`, Number((v - meas).toFixed(6)));
+    } else {
+      return;
+    }
+    setDirty(true);
+    render();
+  }
+
+  function onBlur(e) {
+    const el = e.target;
+    if (!(el.dataset.path || el.dataset.abs)) return;
+    if (el.classList.contains('invalid')) return; // leave the bad text so it can be fixed
+    setTimeout(refreshInputs, 0);
+  }
+
+  // ---------- rendering ----------
+  const sideWord = (v) => (v > 0 ? 'right' : 'left');
+
+  function render() {
+    $('#tb-name').textContent = doc.case.name || 'Untitled';
+    document.title = (dirty ? '• ' : '') + (doc.case.name || 'Untitled') + ' – Front Roll Center';
+    $('#saved-at').textContent = doc.savedAt ? 'Last saved ' + new Date(doc.savedAt).toLocaleString() : 'Not saved yet';
+    refreshInputs();
+
+    const out = compute(doc);
+    last = out;
+    window.RollCenter.last = out;
+    const msgs = $('#result-msgs');
+    msgs.innerHTML = '';
+
+    for (const side of ['left', 'right']) {
+      const h = getP(doc, `measured.${side}.lowerPivot.height`);
+      $(`#meas-rh-${side}`).textContent = isNum(h) ? `${fracIn(h)}  (${fmtIn(h, 3)})` : '—';
+    }
+
+    if (!out.model.ok) {
+      showMessages(msgs, out.errors, []);
+      clearReadouts();
+      renderDetails(null, null);
+      renderChecks(null);
+      drawSvg(null, null);
+      $('#datum-msg').textContent = '';
+      return;
+    }
+
+    const warnings = renderChecks(out.model);
+    const shift = out.model.shift;
+    $('#datum-msg').innerHTML = Math.abs(shift) > 0.0005
+      ? `<p>Re-centered: the midpoint of the lower pivots is ${fmtIn(Math.abs(shift), 3)} ${sideWord(shift)} of your measuring line. All side-to-side values are measured from that midpoint.</p>`
+      : '';
+
+    const b = out.base, r = out.res;
+    if (!r) {
+      showMessages(msgs, out.errors, warnings);
+      clearReadouts();
+      renderDetails(b, null);
+      drawSvg(b, null);
+      return;
+    }
+    showMessages(msgs, [], warnings);
+
+    // Height
+    $('#ro-h').innerHTML = `${fmt(r.rcHeight)}″ <small>(${fracIn(r.rcHeight)})</small>`;
+    $('#ro-h-desc').textContent = Math.abs(r.rcHeight) < 0.005 ? 'at the floor'
+      : `${fracIn(Math.abs(r.rcHeight))} ${r.rcHeight < 0 ? 'below' : 'above'} the floor`;
+    $('#ro-h-chg').textContent = changeText(r.rcHeight - b.rcHeight, 'higher', 'lower', b.rcHeight);
+    // Lateral
+    $('#ro-x').innerHTML = `${fmt(Math.abs(r.rcLat))}″ <small>${Math.abs(r.rcLat) < 0.005 ? '' : sideWord(r.rcLat)}</small>`;
+    $('#ro-x-desc').textContent = Math.abs(r.rcLat) < 0.005 ? 'on the centerline'
+      : `${fracIn(Math.abs(r.rcLat))} ${sideWord(r.rcLat)} of centerline`;
+    $('#ro-x-chg').textContent = changeText(r.rcLat - b.rcLat, 'right', 'left', b.rcLat, true);
+    // Roll
+    $('#ro-roll').innerHTML = `${fmt(Math.abs(r.roll))}°`
+      + ` <small>${Math.abs(r.roll) < 0.005 ? 'level' : (r.roll < 0 ? 'right side low' : 'left side low')}</small>`;
+    $('#ro-roll-chg').textContent = `Measured: ${fmt(Math.abs(b.roll))}° ${Math.abs(b.roll) < 0.005 ? 'level' : (b.roll < 0 ? 'right side low' : 'left side low')}`;
+    // Track
+    $('#ro-track').innerHTML = `${fmt(r.track)}″ <small>(${fracIn(r.track)})</small>`;
+    $('#ro-track-chg').textContent = `Measured ${fmtIn(b.track)} · change ${fmtSigned(r.track - b.track)}`;
+
+    renderDetails(b, r);
+    drawSvg(b, r);
+  }
+
+  function changeText(dv, posWord, negWord, baseVal, lateral) {
+    const baseTxt = lateral
+      ? `${fmtIn(Math.abs(baseVal))} ${Math.abs(baseVal) < 0.005 ? '' : sideWord(baseVal)}`
+      : fmtIn(baseVal);
+    if (Math.abs(dv) < 0.005) return `No change from measured (${baseTxt.trim()})`;
+    if (lateral) return `Moved ${fmt(Math.abs(dv))}″ ${dv > 0 ? posWord : negWord} (measured ${baseTxt.trim()})`;
+    return `${fmt(Math.abs(dv))}″ ${dv > 0 ? posWord : negWord} than measured (${baseTxt.trim()})`;
+  }
+
+  function clearReadouts() {
+    for (const id of ['ro-h', 'ro-x', 'ro-roll', 'ro-track']) $('#' + id).textContent = '—';
+    for (const id of ['ro-h-desc', 'ro-x-desc', 'ro-h-chg', 'ro-x-chg', 'ro-roll-chg', 'ro-track-chg']) $('#' + id).textContent = '';
+  }
+
+  function showMessages(box, errors, warnings) {
+    let html = '';
+    if (errors.length) html += `<div class="banner err"><b>Can't calculate:</b><ul>${errors.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul></div>`;
+    if (warnings.length) html += `<div class="banner warn"><b>Check measurements:</b><ul>${warnings.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul></div>`;
+    box.innerHTML = html;
+  }
+
+  function renderChecks(model) {
+    const rows = $$('#check-table tbody tr');
+    const warnings = [];
+    if (!model) {
+      rows.forEach((tr) => { tr.querySelector('.c-l').textContent = tr.querySelector('.c-r').textContent = tr.querySelector('.c-d').textContent = tr.querySelector('.c-s').textContent = ''; });
+      return warnings;
+    }
+    const lL = lengths(model.pts.L), lR = lengths(model.pts.R);
+    const names = { upperArm: 'upper arm', lowerArm: 'lower arm', spindle: 'spindle (ball joint to ball joint)' };
+    for (const tr of rows) {
+      const k = tr.dataset.k;
+      const a = lL[k], c = lR[k], diff = a - c;
+      const ref = getP(doc, `reference.${k}`);
+      tr.querySelector('.c-l').textContent = fmtIn(a, 3);
+      tr.querySelector('.c-r').textContent = fmtIn(c, 3);
+      tr.querySelector('.c-d').textContent = fmtSigned(diff, 3);
+      const issues = [];
+      if (Math.abs(diff) > TOL + 1e-9) {
+        issues.push('L/R');
+        warnings.push(`LF and RF ${names[k]} lengths differ by ${fmtIn(Math.abs(diff), 3)} (${fracIn(Math.abs(diff))}). With identical stock parts they should match. Re-check those points, or note it if the mounts really differ.`);
+      }
+      if (isNum(ref)) {
+        for (const [nm, v] of [['LF', a], ['RF', c]]) {
+          if (Math.abs(v - ref) > TOL + 1e-9) {
+            issues.push(nm + ' vs ref');
+            warnings.push(`${nm} ${names[k]} is ${fmtIn(v, 3)}, ${fmtIn(Math.abs(v - ref), 3)} away from your reference ${fmtIn(ref, 3)}.`);
+          }
+        }
+      }
+      const s = tr.querySelector('.c-s');
+      s.className = 'c-s status ' + (issues.length ? 'check' : 'ok');
+      s.textContent = issues.length ? 'Check (' + issues.join(', ') + ')' : 'OK';
+    }
+    return warnings;
+  }
+
+  function renderDetails(b, r) {
+    const tb = $('#detail-table tbody');
+    if (!b) { tb.innerHTML = ''; return; }
+    const S = (st, k) => st && st.sides ? st.sides[k] : null;
+    const rows = [];
+    const row = (label, fn, unit, opts = {}) => {
+      const cells = [];
+      for (const k of ['L', 'R']) {
+        const mv = fn(S(b, k), k, b), pv = r ? fn(S(r, k), k, r) : NaN;
+        const dv = isNum(mv) && isNum(pv) ? pv - mv : NaN;
+        const f = opts.fmt || ((v) => (unit === '°' ? (isNum(v) ? fmt(v) + '°' : '—') : fmtIn(v)));
+        cells.push(`<td>${opts.measuredBlank && opts.measuredBlank(k) ? '<span class="muted">—</span>' : f(mv)}</td>`,
+          `<td><b>${opts.measuredBlank && opts.measuredBlank(k) ? (isNum(dv) ? fmtSigned(dv, 2, unit) : '—') : f(pv)}</b></td>`,
+          `<td class="${!isNum(dv) || Math.abs(dv) < 0.005 ? 'muted' : dv > 0 ? 'delta-pos' : 'delta-neg'}">${isNum(dv) ? fmtSigned(dv, 2, unit) : '—'}</td>`);
+      }
+      rows.push(`<tr><td>${label}</td>${cells.join('')}</tr>`);
+    };
+    const finiteOr = (v) => (Number.isFinite(v) ? v : NaN);
+    row('Ride height (lower pivot)', (s) => s && s.LP[1], '″');
+    row('Upper pivot height', (s) => s && s.UP[1], '″');
+    row('Upper ball joint height', (s) => s && s.UBJ[1], '″');
+    row('Lower ball joint height', (s) => s && s.LBJ[1], '″');
+    row('Upper arm angle', (s) => s && s.upperAngle, '°');
+    row('Lower arm angle', (s) => s && s.lowerAngle, '°');
+    const camKnown = { L: isNum(getP(doc, 'measured.left.staticCamber')), R: isNum(getP(doc, 'measured.right.staticCamber')) };
+    row(camKnown.L && camKnown.R ? 'Camber' : 'Camber <span class="sub">(enter static camber to see values; change shown)</span>',
+      (s) => s && s.camber, '°', { measuredBlank: (k) => !camKnown[k] });
+    row('Contact patch out from centerline', (s) => s && s.cpOut, '″');
+    row('Instant center outboard of contact patch', (s) => s && finiteOr(s.icOutOfCP), '″', { fmt: (v) => (isNum(v) ? fmt(v, 1) + '″' : 'parallel') });
+    row('Instant center height', (s) => s && s.icHeight, '″');
+    row('Swing arm (contact patch → instant center)', (s) => s && finiteOr(s.swing), '″', { fmt: (v) => (isNum(v) ? fmt(v, 1) + '″' : 'parallel') });
+    tb.innerHTML = rows.join('');
+  }
+
+  // ---------- drawing ----------
+  function drawSvg(b, r) {
+    const svg = $('#drawing');
+    if (!b) { svg.innerHTML = ''; svg.removeAttribute('viewBox'); return; }
+    const states = [b].concat(r ? [r] : []);
+    const TIRE_D = 26, TIRE_W = 8;
+    const upVec = (S, cam) => { const g = (cam || 0) * D2R; return S === 'L' ? [-Math.sin(g), Math.cos(g)] : [Math.sin(g), Math.cos(g)]; };
+
+    // bounds
+    let xs = [], ys = [0];
+    for (const st of states) {
+      for (const S of ['L', 'R']) {
+        const s = st.sides[S];
+        for (const p of [s.UP, s.UBJ, s.LP, s.LBJ, s.CP]) { xs.push(p[0]); ys.push(p[1]); }
+        const u = upVec(S, s.camber);
+        const top = add(s.CP, mul(u, TIRE_D));
+        xs.push(s.CP[0] + (S === 'L' ? -1 : 1) * (TIRE_W / 2 + 1)); ys.push(top[1]);
+        if (view === 'full' && s.IC && Math.abs(s.IC[0]) < 3000 && Math.abs(s.IC[1]) < 3000) { xs.push(s.IC[0]); ys.push(s.IC[1]); }
+      }
+      if (st.RC && Math.abs(st.RC[0]) < (view === 'full' ? 3000 : 60) && Math.abs(st.RC[1]) < (view === 'full' ? 3000 : 40)) { xs.push(st.RC[0]); ys.push(st.RC[1]); }
+    }
+    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const padX = (x1 - x0) * 0.06 + 2, padY = (y1 - y0) * 0.1 + 3;
+    x0 -= padX; x1 += padX; y0 -= padY; y1 += padY;
+    const box = svg.getBoundingClientRect();
+    const aspect = box.width > 0 && box.height > 0 ? box.width / box.height : 2.4;
+    let W = x1 - x0, H = y1 - y0;
+    if (W / H < aspect) { const nW = H * aspect; x0 -= (nW - W) / 2; W = nW; } else { const nH = W / aspect; y0 -= (nH - H) / 2; H = nH; }
+    svg.setAttribute('viewBox', `${x0} ${-(y0 + H)} ${W} ${H}`);
+
+    const fs = W / 70;      // font size in drawing units
+    const pr = W / 260;     // point radius
+    const X = (p) => p[0], Y = (p) => -p[1];
+    const ln = (a, c, cls) => `<line x1="${X(a)}" y1="${Y(a)}" x2="${X(c)}" y2="${Y(c)}" class="${cls}"/>`;
+    const far = (p, d, k) => add(p, mul(d, k / (len(d) || 1)));
+    let g = '';
+    g += `<style>
+      .gnd{stroke:#8a929d;stroke-width:2}
+      .cl{stroke:#9aa3ae;stroke-width:1;stroke-dasharray:8 3 2 3}
+      .gh{stroke:var(--ghost);stroke-width:1.6;stroke-dasharray:5 4;fill:none}
+      .fr{stroke:#6b7686;stroke-width:3;fill:none}
+      .arm{stroke:var(--ink);stroke-width:3.2;stroke-linecap:round}
+      .spn{stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
+      .ext{stroke:var(--ic);stroke-width:1.2;stroke-dasharray:6 4;opacity:.85}
+      .rcl{stroke:var(--ic);stroke-width:1.6;opacity:.95}
+      .tire{fill:#e9ecf0;stroke:#b8c0ca;stroke-width:1}
+      .tireg{fill:none;stroke:var(--ghost);stroke-width:1;stroke-dasharray:4 4}
+      .pt{fill:#fff;stroke:var(--ink);stroke-width:1.6}
+      .ptf{fill:#6b7686;stroke:#6b7686;stroke-width:1}
+      .rc{fill:var(--rc);stroke:#fff;stroke-width:1.5}
+      .rcg{fill:none;stroke:var(--rc);stroke-width:1.4;stroke-dasharray:3 2}
+      .ic{fill:var(--ic);stroke:#fff;stroke-width:1}
+      text{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#3c4552}
+      .lbl{font-weight:600}
+      .rct{fill:var(--rc);font-weight:600}
+      .ict{fill:#a85b00}
+      .rct,.ict,.lbl{paint-order:stroke;stroke:#fbfcfd;stroke-width:${(fs * 0.22).toFixed(3)};stroke-linejoin:round}
+      line,rect,circle,path,polyline{vector-effect:non-scaling-stroke}
+    </style>`;
+
+    // ground and centerline
+    g += ln([x0, 0], [x0 + W, 0], 'gnd');
+    g += `<text x="${x0 + fs * 0.6}" y="${fs * 1.3}" font-size="${fs * 0.85}">floor</text>`;
+    const Mref = (r || b).M;
+    g += ln([Mref[0], y0 + 1], [Mref[0], y0 + H - 1], 'cl');
+
+    // measured ghost
+    if (r) {
+      for (const S of ['L', 'R']) {
+        const s = b.sides[S];
+        const u = upVec(S, s.camber), c = add(s.CP, mul(u, TIRE_D / 2)), a = Math.atan2(u[0], u[1]) * R2D;
+        g += `<rect x="${-TIRE_W / 2}" y="${-TIRE_D / 2}" width="${TIRE_W}" height="${TIRE_D}" rx="2" class="tireg" transform="translate(${X(c)} ${Y(c)}) rotate(${a})"/>`;
+        g += ln(s.UP, s.UBJ, 'gh') + ln(s.LP, s.LBJ, 'gh') + ln(s.UBJ, s.LBJ, 'gh');
+      }
+      g += `<polyline class="gh" points="${[b.sides.L.UP, b.sides.L.LP, b.sides.R.LP, b.sides.R.UP].map((p) => `${X(p)},${Y(p)}`).join(' ')}"/>`;
+      if (b.RC) g += `<circle cx="${X(b.RC)}" cy="${Y(b.RC)}" r="${pr * 1.8}" class="rcg"/>`;
+    }
+
+    const cur = r || b;
+    // tires
+    for (const S of ['L', 'R']) {
+      const s = cur.sides[S];
+      const u = upVec(S, s.camber), c = add(s.CP, mul(u, TIRE_D / 2)), a = Math.atan2(u[0], u[1]) * R2D;
+      g += `<rect x="${-TIRE_W / 2}" y="${-TIRE_D / 2}" width="${TIRE_W}" height="${TIRE_D}" rx="2" class="tire" transform="translate(${X(c)} ${Y(c)}) rotate(${a})"/>`;
+    }
+    // construction lines
+    const BIG = 5000;
+    for (const S of ['L', 'R']) {
+      const s = cur.sides[S];
+      if (s.IC) {
+        g += ln(s.UBJ, s.IC, 'ext') + ln(s.LBJ, s.IC, 'ext');
+      } else {
+        g += ln(s.UBJ, far(s.UBJ, sub(s.UBJ, s.UP), BIG), 'ext') + ln(s.LBJ, far(s.LBJ, sub(s.LBJ, s.LP), BIG), 'ext');
+      }
+      const endA = s.IC || far(s.CP, s.dir, BIG);
+      const endB = cur.RC || far(s.CP, mul(s.dir, -1), BIG);
+      g += ln(endA, endB, 'rcl');
+    }
+    // frame
+    g += `<polyline class="fr" points="${[cur.sides.L.UP, cur.sides.L.LP, cur.sides.R.LP, cur.sides.R.UP].map((p) => `${X(p)},${Y(p)}`).join(' ')}"/>`;
+    // arms + spindles
+    for (const S of ['L', 'R']) {
+      const s = cur.sides[S];
+      g += ln(s.UP, s.UBJ, 'arm') + ln(s.LP, s.LBJ, 'arm') + ln(s.UBJ, s.LBJ, 'spn');
+      g += `<path d="M${X(s.LBJ)},${Y(s.LBJ)} L${X(s.CP)},${Y(s.CP)}" class="spn" stroke-dasharray="2 3" style="stroke-width:1.2"/>`;
+      for (const p of [s.UP, s.LP]) g += `<rect x="${X(p) - pr}" y="${Y(p) - pr}" width="${2 * pr}" height="${2 * pr}" class="ptf"/>`;
+      for (const p of [s.UBJ, s.LBJ]) g += `<circle cx="${X(p)}" cy="${Y(p)}" r="${pr}" class="pt"/>`;
+      g += `<circle cx="${X(s.CP)}" cy="${Y(s.CP)}" r="${pr * 0.8}" class="ptf"/>`;
+      // labels
+      const top = add(s.CP, mul(upVec(S, s.camber), TIRE_D));
+      g += `<text x="${X(top)}" y="${Y(top) - fs * 0.5}" font-size="${fs}" text-anchor="middle" class="lbl">${S === 'L' ? 'LF' : 'RF'}</text>`;
+      // instant centers
+      if (s.IC) {
+        const inView = s.IC[0] > x0 && s.IC[0] < x0 + W && -s.IC[1] > -(y0 + H) && -s.IC[1] < -y0;
+        if (inView) {
+          g += `<circle cx="${X(s.IC)}" cy="${Y(s.IC)}" r="${pr * 1.2}" class="ic"/>`;
+          g += `<text x="${X(s.IC)}" y="${Y(s.IC) - fs * 0.7}" font-size="${fs * 0.85}" text-anchor="middle" class="ict">${S}F instant center</text>`;
+        } else {
+          const ex = S === 'L' ? x0 + fs * 0.4 : x0 + W - fs * 0.4;
+          const ey = Math.min(Math.max(s.IC[1], y0 + fs * 2), y0 + H - fs);
+          const dist = Math.abs(s.IC[0] - s.CP[0]);
+          g += `<text x="${ex}" y="${-ey - fs * 0.9}" font-size="${fs * 0.8}" text-anchor="${S === 'L' ? 'start' : 'end'}" class="ict">${S === 'L' ? '◀ ' : ''}${S}F instant center ${fmt(dist, 0)}″ ${s.IC[0] * (S === 'L' ? -1 : 1) > s.CP[0] * (S === 'L' ? -1 : 1) ? 'outboard' : 'inboard'}${S === 'R' ? ' ▶' : ''}</text>`;
+        }
+      }
+    }
+    // roll center
+    if (cur.RC) {
+      const vis = cur.RC[0] > x0 && cur.RC[0] < x0 + W && cur.RC[1] > y0 && cur.RC[1] < y0 + H;
+      if (vis) {
+        g += `<circle cx="${X(cur.RC)}" cy="${Y(cur.RC)}" r="${pr * 1.8}" class="rc"/>`;
+        g += `<text x="${X(cur.RC) + pr * 3}" y="${Y(cur.RC) + fs * 1.4}" font-size="${fs}" class="rct">Roll center</text>`;
+      } else {
+        g += `<text x="${x0 + W / 2}" y="${-(y0 + fs)}" font-size="${fs}" text-anchor="middle" class="rct">Roll center is off the drawing — use "Show instant centers"</text>`;
+      }
+    }
+    svg.innerHTML = g;
+  }
+
+  // ---------- save / load ----------
+  function slug(s) {
+    return (String(s || 'front-roll-center').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').slice(0, 60)) || 'front-roll-center';
+  }
+  function docJson(d) {
+    return JSON.stringify(d, null, 2).replace(/</g, '\\u003c');
+  }
+  function buildHtml(d) {
+    const root = PRISTINE.cloneNode(true);
+    root.querySelector('#doc-data').textContent = '\n' + docJson(d) + '\n';
+    const t = root.querySelector('title');
+    if (t) t.textContent = (d.case.name || 'Untitled') + ' – Front Roll Center';
+    return '<!DOCTYPE html>\n' + root.outerHTML + '\n';
+  }
+  function download(text, name, type) {
+    const blob = new Blob([text], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  async function save(asNew) {
+    const snapshot = clone(doc);
+    snapshot.savedAt = new Date().toISOString();
+    const html = buildHtml(snapshot);
+    const name = slug(doc.case.name) + '.html';
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        if (!fileHandle || asNew) {
+          fileHandle = await window.showSaveFilePicker({
+            suggestedName: name,
+            types: [{ description: 'Roll center document (HTML)', accept: { 'text/html': ['.html', '.htm'] } }]
+          });
+        }
+        const w = await fileHandle.createWritable();
+        await w.write(html);
+        await w.close();
+        doc.savedAt = snapshot.savedAt;
+        setDirty(false);
+        render();
+        toast('Saved to ' + fileHandle.name);
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        fileHandle = null;
+        console.warn('File System Access save failed; downloading instead.', e);
+      }
+    }
+    download(html, name, 'text/html');
+    doc.savedAt = snapshot.savedAt;
+    setDirty(false);
+    render();
+    toast(`Downloaded ${name}. Keep that copy; it has your data inside.`);
+  }
+
+  function exportJson() {
+    const snapshot = clone(doc);
+    download(JSON.stringify(snapshot, null, 2) + '\n', slug(doc.case.name) + '.json', 'application/json');
+    toast('Exported data as JSON.');
+  }
+
+  function parseImported(text) {
+    const t = text.trim();
+    let data;
+    if (t.startsWith('{')) {
+      data = JSON.parse(t);
+    } else {
+      const d = new DOMParser().parseFromString(text, 'text/html');
+      const el = d.getElementById('doc-data');
+      if (!el) throw new Error('That file has no roll-center data in it.');
+      data = JSON.parse(el.textContent);
+    }
+    if (!data || typeof data !== 'object' || !data.measured) throw new Error('That file is not roll-center data.');
+    if (data.schema && data.schema !== SCHEMA) console.warn('Different schema version:', data.schema);
+    return merge(clone(DEFAULT_DOC), data);
+  }
+
+  async function importFile(file) {
+    try {
+      const text = await file.text();
+      doc = parseImported(text);
+      setDirty(true);
+      render();
+      toast(`Imported ${file.name}. Save to keep it in this page.`);
+    } catch (e) {
+      alert('Could not import ' + file.name + ':\n' + (e && e.message ? e.message : e));
+    }
+  }
+
+  function newDoc() {
+    if (dirty && !confirm('Discard unsaved changes and start a new document from the 2008 baseline?')) return;
+    doc = clone(DEFAULT_DOC);
+    fileHandle = null;
+    setDirty(false);
+    render();
+    toast('New document from the 2008 baseline measurements.');
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  // ---------- wiring ----------
+  window.RollCenter = { parseNum, fracStr, buildModel, solveProposed, analyze, compute, getDoc: () => doc, last: null };
+
+  doc = loadIsland();
+  buildMeasuredTable();
+
+  document.addEventListener('input', onInput);
+  document.addEventListener('focusout', onBlur);
+  $('#btn-new').addEventListener('click', newDoc);
+  $('#btn-import').addEventListener('click', () => $('#file-import').click());
+  $('#file-import').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f && (!dirty || confirm('Replace the current data with ' + f.name + '? Unsaved changes will be lost.'))) importFile(f);
+    e.target.value = '';
+  });
+  $('#btn-export').addEventListener('click', exportJson);
+  $('#btn-print').addEventListener('click', () => window.print());
+  $('#btn-save').addEventListener('click', () => save(false));
+  $('#btn-saveas').addEventListener('click', () => save(true));
+  $('#btn-reset-prop').addEventListener('click', () => {
+    doc.proposed = clone(DEFAULT_DOC.proposed);
+    setDirty(true);
+    render();
+  });
+  for (const btn of $$('.seg button')) {
+    btn.addEventListener('click', () => {
+      view = btn.dataset.view;
+      $$('.seg button').forEach((x) => x.classList.toggle('on', x === btn));
+      if (last && last.base) drawSvg(last.base, last.res || null);
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
+      save(e.shiftKey);
+    }
+  });
+  window.addEventListener('beforeunload', (e) => {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (last && last.base) drawSvg(last.base, last.res || null); }, 120);
+  });
+  window.addEventListener('beforeprint', () => { if (last && last.base) drawSvg(last.base, last.res || null); });
+
+  setDirty(false);
+  render();
+})();
+</script>
+</body>
+</html>
