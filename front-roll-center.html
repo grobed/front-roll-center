@@ -133,8 +133,30 @@
   .status.check { color: #b45309; }
   details summary { cursor: pointer; font-weight: 600; }
   details ul, details ol { padding-left: 20px; }
-  .page-foot { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
-  .page-foot a { color: var(--accent); }
+  .doc-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+  .doc-links a { color: var(--accent); text-decoration: none; }
+  .doc-links a:hover { text-decoration: underline; }
+  .stepper { display: inline-flex; align-items: stretch; justify-content: flex-end; gap: 4px; }
+  .stepper input.v { width: 5.6em; min-width: 0; }
+  .stepper button {
+    font: inherit; font-size: 18px; font-weight: 600; line-height: 1; width: 34px; min-height: 34px;
+    border: 1px solid #c5ccd6; border-radius: 5px; background: #fff; color: var(--accent);
+    cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; padding: 0;
+    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  }
+  .stepper button:hover { background: var(--accent-soft); }
+  .stepper button:active { background: #d6e4fa; }
+  @media (max-width: 520px) {
+    main { padding: 10px 8px 40px; }
+    .card { padding: 12px 10px; }
+    th, td { padding: 4px 3px; }
+    input.v { width: 5.4em; padding: 4px 5px; }
+    .stepper input.v { width: 4.2em; padding: 4px 3px; }
+    .stepper button { width: 30px; }
+    .stepper { gap: 3px; }
+    .readouts { gap: 8px; }
+    .readout .big { font-size: 22px; }
+  }
   details li { margin: 4px 0; }
   .help { font-size: 13.5px; color: var(--muted); }
   .help p { margin: 6px 0; }
@@ -149,7 +171,7 @@
 
   @media print {
     body { background: #fff; font-size: 12px; }
-    .toolbar, .no-print, .toast { display: none !important; }
+    .toolbar, .no-print, .toast, .stepper button { display: none !important; }
     main { max-width: none; padding: 0; }
     .card { border: 1px solid #ccc; break-inside: avoid; }
     input.v, .doc-head input, textarea { border: none !important; background: none !important; outline: none; }
@@ -181,6 +203,10 @@
       <label>Measured <input type="text" data-path="case.measuredOn" data-kind="text" size="24"></label>
       <span id="saved-at"></span>
     </div>
+    <div class="doc-links no-print">
+      <a href="https://github.com/grobed/front-roll-center/blob/main/CONVERSATION.md" target="_blank" rel="noopener">How this tool was built (the conversation) ↗</a>
+      <a href="https://github.com/grobed/front-roll-center" target="_blank" rel="noopener">Source on GitHub ↗</a>
+    </div>
   </section>
 
   <div class="grid2 row-gap">
@@ -193,8 +219,8 @@
         <tbody>
           <tr>
             <td>Ride height change<br><span class="sub">+ raise · − lower</span></td>
-            <td><input class="v key" data-path="proposed.left.rideHeightChange" data-kind="len" inputmode="decimal"></td>
-            <td><input class="v key" data-path="proposed.right.rideHeightChange" data-kind="len" inputmode="decimal"></td>
+            <td><span class="stepper"><button type="button" data-step="left" data-dir="-1" aria-label="Lower LF 1/16 inch" title="Lower 1/16″">−</button><input class="v key" data-path="proposed.left.rideHeightChange" data-kind="len" inputmode="decimal" aria-label="LF ride height change"><button type="button" data-step="left" data-dir="1" aria-label="Raise LF 1/16 inch" title="Raise 1/16″">+</button></span></td>
+            <td><span class="stepper"><button type="button" data-step="right" data-dir="-1" aria-label="Lower RF 1/16 inch" title="Lower 1/16″">−</button><input class="v key" data-path="proposed.right.rideHeightChange" data-kind="len" inputmode="decimal" aria-label="RF ride height change"><button type="button" data-step="right" data-dir="1" aria-label="Raise RF 1/16 inch" title="Raise 1/16″">+</button></span></td>
           </tr>
           <tr>
             <td>New ride height<br><span class="sub">lower pivot to ground</span></td>
@@ -215,7 +241,7 @@
       </table>
       <div class="no-print" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
         <button type="button" class="link" id="btn-reset-prop">Reset to measured</button>
-        <span class="help">Inches. Fractions are fine: <b>8 3/4</b>, <b>-1/4</b>, <b>9-1/8</b>.</span>
+        <span class="help">Inches. Fractions are fine: <b>8 3/4</b>, <b>-1/4</b>, <b>9-1/8</b>. <b>−</b>/<b>+</b> (or the arrow keys) step 1/16″.</span>
       </div>
     </section>
 
@@ -341,10 +367,6 @@
       </div>
     </details>
   </section>
-  <footer class="page-foot">
-    <a href="https://github.com/grobed/front-roll-center/blob/main/CONVERSATION.md" target="_blank" rel="noopener">How this tool was built: the planning and build conversation</a>
-    · <a href="https://github.com/grobed/front-roll-center" target="_blank" rel="noopener">Source on GitHub</a>
-  </footer>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1212,6 +1234,24 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
   }
 
+  // ---------- 1/16" ride-height steppers ----------
+  const STEP = 1 / 16;
+  function stepValue(v, dir) {
+    const k = (isNum(v) ? v : 0) / STEP;
+    const next = dir > 0 ? Math.floor(k + 1e-9) + 1 : Math.ceil(k - 1e-9) - 1; // snap to the 1/16 grid
+    return next * STEP;
+  }
+  function stepRide(side, dir) {
+    const path = `proposed.${side}.rideHeightChange`;
+    const v = stepValue(getP(doc, path), dir);
+    setP(doc, path, v);
+    const field = $(`[data-path="${path}"]`);
+    field.value = fmtInput(v, 'len');
+    field.classList.remove('invalid');
+    setDirty(true);
+    render();
+  }
+
   // ---------- wiring ----------
   window.RollCenter = { parseNum, fracStr, buildModel, solveProposed, analyze, compute, getDoc: () => doc, last: null };
 
@@ -1231,6 +1271,28 @@
   $('#btn-print').addEventListener('click', () => window.print());
   $('#btn-save').addEventListener('click', () => save(false));
   $('#btn-saveas').addEventListener('click', () => save(true));
+  for (const btn of $$('[data-step]')) {
+    let holdTimer = null, repeatTimer = null, fired = false;
+    const stop = () => { clearTimeout(holdTimer); clearInterval(repeatTimer); holdTimer = repeatTimer = null; };
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      fired = false;
+      holdTimer = setTimeout(() => {
+        fired = true;
+        repeatTimer = setInterval(() => stepRide(btn.dataset.step, +btn.dataset.dir), 120);
+      }, 450);
+    });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop);
+    btn.addEventListener('click', () => { if (!fired) stepRide(btn.dataset.step, +btn.dataset.dir); fired = false; });
+  }
+  for (const side of ['left', 'right']) {
+    $(`[data-path="proposed.${side}.rideHeightChange"]`).addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        stepRide(side, e.key === 'ArrowUp' ? 1 : -1);
+      }
+    });
+  }
   $('#btn-reset-prop').addEventListener('click', () => {
     doc.proposed = clone(DEFAULT_DOC.proposed);
     setDirty(true);
