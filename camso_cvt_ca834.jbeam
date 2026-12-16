@@ -1,0 +1,58 @@
+{
+	"Camso_Transmission_CVT_ca834": {
+		"information":{
+			"authors":"Endfinity",
+			"name":"'87 Monte Carlo SS Continuously-Variable Transmission"
+		}
+		"slotType" : "Camso_Transmission",
+		"slots": [
+			["type", "default", "description"],
+			["Camso_TransferCase", "$TransferCaseName$", "Transfer Case"],
+			
+		],
+		"variables": [
+			["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+			["$gear_min", "range", ":1", "Gearing", 0.75, 0.5, 5, "Minimum ratio", "Lowest ratio that the transmission can use",{"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_max", "range", ":1", "Gearing", 3.044249668777, 0.5, 5, "Maximum ratio", "Highest ratio that the transmission can use",{"subCategory": "Transmission", "stepDis": 0.01}]
+		],
+		"controller": [
+			["fileName"],
+			
+		],
+		"powertrain": [
+			["type", "name", "inputName", "inputIndex"],
+			["torqueConverter", "torqueConverter", "mainEngine", 1],
+			["cvtGearbox", "gearbox", "torqueConverter", 1]
+		],
+		"gearbox": {
+			//https://wiki.beamng.com/AutomaticGearbox
+			"uiName":"Gearbox",
+			"minGearRatio":"$gear_min",
+			"maxGearRatio":"$gear_max",
+			"friction": 0, //Constant friction torque on input shaft
+			"oneWayViscousCoef": 25, //One way clutch - hill holding strength
+			"parkLockTorque": 1000, //Maximum holding torque of park mode
+			"gearboxNode:":["engine0"] //node used to play gear damage sound
+		},
+		"torqueConverter": {
+			//https://wiki.beamng.com/TorqueConverter
+			"uiName":"Torque Converter",
+			"converterDiameter": 0.31810098632813, //Affects stall RPM and torque carrying ability
+			"converterStiffness":12, //Affects tightness of converter around cruising speeds
+			"couplingAVRatio":0.92, //Speed ratio where the torque multiplication reaches 1:1
+			"stallTorqueRatio":1.8, //Maximum torque multiplication value (occurs at stall)
+			"lockupClutchTorque":529.50682067871 //Maximum holding torque of lockup clutch
+		},
+		"vehicleController": {
+			"automaticModes":"PRNDS",
+			"cvtHighRPM":4300,
+			"cvtLowRPM":857.14261703896,
+			"torqueConverterLockupRPM": 1800,
+			"aggressionSmoothingDown":0.5,
+			"cvtAggression":0.1,
+			"aggressionHoldOffThrottleDelay":0,
+
+			"calculateOptimalLoadShiftPoints":false
+		}
+	}
+}

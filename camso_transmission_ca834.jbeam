@@ -1,0 +1,158 @@
+{
+	"Camso_Transmission_ca834": {
+		"information":{
+			"authors":"Camshaft Software",
+			"name":"'87 Monte Carlo SS 4-Speed Automatic Transmission"
+		}
+		"slotType" : "Camso_Transmission",
+		"slots": [
+			["type", "default", "description"],
+			["Camso_TransferCase", "Camso_TransferCase_RWD_ca834", "Transfer Case"],
+			
+		],
+		
+		"variables": [
+			["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+
+			["$gear_R_ca834", "range", ":1", "Gearing", 3.20, 0.1, 10, "Gear R", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_1_ca834", "range", ":1", "Gearing", 3.04, 0.1, 10, "Gear 1", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_2_ca834", "range", ":1", "Gearing", 1.80, 0.1, 10, "Gear 2", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_3_ca834", "range", ":1", "Gearing", 1.15, 0.1, 10, "Gear 3", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_4_ca834", "range", ":1", "Gearing", 0.75, 0.1, 10, "Gear 4", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}]
+		],
+
+		"controller": [
+			["fileName"],
+			
+		],
+		"gearbox": {
+			//https://wiki.beamng.com/AutomaticGearbox
+			"gearChangeTime":0.25, //Seconds to do the shift (forced minimum, vehicleController can make it longer)
+			"shiftEfficiency":0.5, //Proportion of torque wasted during shifting
+			"gearRatios":["$=-$gear_R_ca834", 0, "$gear_1_ca834", "$gear_2_ca834", "$gear_3_ca834", "$gear_4_ca834"],
+			"friction": 0, //Constant friction torque on input shaft
+			"oneWayViscousCoef": 25, //One way clutch - hill holding strength
+			"parkLockTorque": 1000, //Maximum holding torque of park mode
+			"gearboxNode:":["engine0"], //node used to play gear damage sound
+		},
+		"torqueConverter": {
+			//https://wiki.beamng.com/TorqueConverter
+			"converterDiameter": 0.31810098632813, //Affects stall RPM and torque carrying ability
+			"converterStiffness":8, //Affects tightness of converter around cruising speeds
+			"couplingAVRatio":0.84, //Speed ratio where the torque multiplication reaches 1:1
+			"stallTorqueRatio":2.5, //Maximum torque multiplication value (occurs at stall)
+		},
+
+		"vehicleController":
+		{
+			//fancy new auto gearbox or dct useful values
+			"automaticModes":"PRND21", //Add or remove P,R,N,D,S,M,L,1,2 from the string to customize modes
+			"transmissionGearChangeDelay":2, //Seconds before it will allow to shift again
+			"gearboxDecisionSmoothingUp":2, //Multiplier for how fast it reacts to throttle increase for deciding to shift
+			"gearboxDecisionSmoothingDown":2, //Multiplier for how fast it reacts to throttle decrease for deciding to shift
+
+			"useSmartAggressionCalculation":false, //Smart gearbox logic - has a bunch of logic to determine aggression from user input and vehicle sensors
+			"aggressionHoldOffThrottleDelay":2, //How many seconds it will resist an upshift while engine braking after full throttle
+			"aggressionSmoothingUp":2, //Multiplier for how fast aggression is allowed to increase
+			"aggressionSmoothingDown":0.25, //Multiplier for how fast its allowed to decrease
+
+			"maxGearChangeTime": 0, //Shift time (s) depends on aggression calculation
+			"minGearChangeTime": 0,
+
+			"calculateOptimalLoadShiftPoints":true //The high shift points ones can be auto calculated
+		},
+
+		"powertrain" : [
+			["type", "name", "inputName", "inputIndex"],
+		["torqueConverter", "torqueConverter", "mainEngine", 1],
+		["automaticGearbox", "gearbox", "torqueConverter", 1],
+
+		]
+	},
+	
+	"Camso_Transmission_Sequential_ca834": {
+		"information":{
+			"authors":"Camshaft Software",
+			"name":"'87 Monte Carlo SS 4-Speed Sequential Transmission",
+		}
+		"slotType" : "Camso_Transmission",
+		"slots": [
+			["type", "default", "description"],
+			["Camso_TransferCase", "Camso_TransferCase_RWD_ca834", "Transfer Case"],
+			
+		],
+		
+		"variables": [
+			["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+			["$whineMult", "range", "", "Gearing", 1, 0, 5, "Whine Volume", "Gearbox whine volume multiplier",{"subCategory": "Transmission", "stepDis": 1, "minDis": 0, "maxDis": 500}],
+			["$gear_R_ca834", "range", ":1", "Gearing", 3.20, 0.1, 10, "Gear R", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_1_ca834", "range", ":1", "Gearing", 3.04, 0.1, 10, "Gear 1", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_2_ca834", "range", ":1", "Gearing", 1.80, 0.1, 10, "Gear 2", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_3_ca834", "range", ":1", "Gearing", 1.15, 0.1, 10, "Gear 3", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}],
+			["$gear_4_ca834", "range", ":1", "Gearing", 0.75, 0.1, 10, "Gear 4", "Gear ratio", {"subCategory": "Transmission", "stepDis": 0.01}]
+		],
+
+		"controller": [
+			["fileName"],
+			
+		],
+		"gearbox": {
+			//https://wiki.beamng.com/ManualGearbox
+			//"gearDamageThreshold":3000, //Multiplier for tolerance to smashing gears (no clutch + mismatched rpm)
+			"gearRatios":["$=-$gear_R_ca834", 0, "$gear_1_ca834", "$gear_2_ca834", "$gear_3_ca834", "$gear_4_ca834"],
+			"friction": 0, //Constant friction torque on input shaft
+			"gearboxNode:":["engine0"], //node used to play gear damage sound
+
+			"gearWhineCoefsInput":  ["$=$whineMult * 0.60", 0, "$=$whineMult * 0.2528", "$=$whineMult * 0.2528", "$=$whineMult * 0.2528", "$=$whineMult * 0.2528"],
+			"gearWhineCoefsOutput": [0, 0, "$=$whineMult * 0.5056", "$=$whineMult * 0.5056", "$=$whineMult * 0.5056", "$=$whineMult * 0.5056"],
+			"gearWhineInputEvent": "event:>Vehicle>Transmission>helical_01>twine_in",
+			"gearWhineOutputEvent": "event:>Vehicle>Transmission>helical_01>twine_out",
+		},
+		"clutch": {
+			//"thermalsEnabled":true
+			//"clutchMass":10, //Thermal mass representing clutch disc and PP/Clutch surfaces
+			//"coolingCoef":1, //Multiplier to tweak how fast it cools
+			//"warningTemp":200, //Temp for UI warning
+			//"maxSafeClutchTemp":300, //Temp after which torque limit decreases (but may recover if left to cool)
+			//"clutchOverheatRange":100, //Additional temp before clutch is pretty wrecked and won't recover much
+			//"maxClutchTemp":500, //Clutch will never recover at all if it hits this temp
+		},
+
+
+		"vehicleController":
+		{
+			 //manual transmission useful values
+			"clutchLaunchStartRPM":757.14261703896, //RPM where launching behavior starts
+			"clutchLaunchTargetRPM":1257.142617039, //RPM it tries to maintain while launching
+			"transmissionShiftDelay":0.25, //Time taken in between clutching actions
+			"revMatchThrottle":0.65, //Controls shift rev matching assist. Reduce this value to as much as 0.25 for high powered engines
+			"clutchInRate":20, //Controls shift assist clutching speed (value of 5 will be take 1/5 seconds to complete)
+			"clutchOutRate":20, //Controls shift assist clutching speed (value of 5 will be take 1/5 seconds to complete)
+			"calculateOptimalLoadShiftPoints":true, //The high shift points ones can be auto calculated
+		},
+
+		"powertrain" : [
+			["type", "name", "inputName", "inputIndex"],
+			["frictionClutch", "clutch", "mainEngine", 1],
+			["sequentialGearbox", "gearbox", "clutch", 1],
+
+		],
+	},
+
+	"Camso_TransferCase_RWD_ca834": {
+		"information":{
+			"name":"'87 Monte Carlo SS RWD Transfer Case",
+			"value":500
+		},
+		"slots": [
+			["type", "default", "description"],
+			["Camso_driveshaft_rear","Camso_driveshaft_rear","Rear Driveshaft"]
+		],
+		"slotType" : "Camso_TransferCase",
+		"powertrain" : [
+			["type", "name", "inputName", "inputIndex"],
+			["shaft", "transferCase", "gearbox", 1]
+		]
+	}
+
+}

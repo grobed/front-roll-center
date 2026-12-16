@@ -1,0 +1,30 @@
+{"Camso_suspensionmesh_R_ca834":
+{
+    "information":{
+        "authors":"Camshaft Software",
+        "name":"'87 Monte Carlo SS Rear Suspension Meshes",
+    }
+     
+    "slotType" : "Camso_suspensionmesh_R",
+	
+	"flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["ca834_suspension_r9", ["susp_R"], [], {"pos":{"x":0, "y":0.314391, "z":0.699803}, "rot":{"x":0.0520807, "y":0, "z":180}, "scale":{"x":1, "y":1, "z":1}}],
+     ],
+    
+} 
+"Camso_brakemeshes_rear_ca834":
+{
+    "information":{
+        "authors":"Camshaft Software",
+        "name":"'87 Monte Carlo SS Rear Brake Meshes",
+    }
+     
+    "slotType" : "Camso_brakemeshes_rear",
+	
+	"flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+     ],
+    
+} 
+}

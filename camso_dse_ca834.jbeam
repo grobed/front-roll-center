@@ -1,0 +1,32 @@
+{
+	"Camso_DSE_ca834": {
+		"information":{
+			"name":"'87 Monte Carlo SS Electronic Stability & Traction Control",
+			"value":250
+		}
+		"slotType" : "Camso_DSE",
+
+		"slots":[
+			["type", "default", "description"],
+		   ["Camso_DriveModes_ca834", "Camso_DriveModes_ca834", "Drive Modes"] 
+		  ["Camso_ABS_ca834", "Camso_ABS_ca834", "Anti-Lock Braking System"] 
+
+		],
+
+		"controller": [
+			["fileName"],
+			
+			["drivingDynamics/CMU", {"name":"CMU", "debugSettings": {"enableDebugMode": false, "peerIP": "127.0.0.1"}}],
+			["drivingDynamics/sensors/sensorHub" ],
+			["drivingDynamics/sensors/virtualSensors" {"name":"sensors"}],
+			["drivingDynamics/sensors/vehicleData" {"name":"vehicleData"}],
+
+			
+		],
+
+		"vehicleData": {
+			"skewStiffnessFront": 151439.97994746,
+			"skewStiffnessRear": 125752.79002683
+		}
+	}
+}

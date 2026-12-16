@@ -1,0 +1,23 @@
+	"Camso_differential_rear_ca834": {
+		"information":{
+			"name":"'87 Monte Carlo SS Geared Rear Differential",
+			"value":500
+		},
+		"slotType" : "Camso_differential_rear",
+		"slots": [
+			["type", "default", "description"],
+			["Camso_halfshafts_rear","Camso_halfshafts_rear","Rear Halfshafts"],
+			["Camso_finaldrive_rear","Camso_finaldrive_rear_3.46","Rear Final Drive", {"coreSlot":true}]
+		],
+		"controller": [
+			["fileName"],
+			
+		],
+		"powertrain" : [
+			["type", "name", "inputName", "inputIndex"],
+		//https://wiki.beamng.com/Differential
+		["differential", "rearDiff", "rearDriveShaft", 1, {"diffType":"lsd", "lsdLockCoef":0.30, "lsdRevLockCoef":0.30, "lsdPreload":50, "uiName":"Rear Differential", "defaultVirtualInertia":0.25}],
+
+
+		]
+	}
